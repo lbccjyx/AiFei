@@ -43,3 +43,7 @@ _notes/
 
 # Deploy scratch directory (rewritten by scripts/deploy.mjs)
 .deploy
+
+# 本地渲染实验产物：渲染帧、录屏、调试脚本，动辄上 GB，永远不进仓库
+heart-morph/
+heart3d/
