@@ -10,7 +10,8 @@
  *   text       正文，可选
  *   tag        小标签，可选
  *   highlight  重要节点（描边卡片），可选
- *   photo      配图：content/photos 里的文件名（不含扩展名），可选
+ *   photos     配图（可多张）：content/photos 里的文件名（不含扩展名），可选
+ *   photo      旧字段，单张配图；仍然认，但新内容请写 photos
  */
 import raw from './timeline.json';
 
@@ -21,6 +22,13 @@ export type TimelineItem = {
   tag?: string;
   highlight?: boolean;
   photo?: string;
+  photos?: string[];
 };
+
+/** 一条时间点上的全部配图名，兼容旧的单张 photo 写法 */
+export function photosOf(item: TimelineItem): string[] {
+  if (item.photos && item.photos.length > 0) return item.photos;
+  return item.photo ? [item.photo] : [];
+}
 
 export const timeline = raw as unknown as TimelineItem[];

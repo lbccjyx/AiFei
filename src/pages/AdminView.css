@@ -122,6 +122,45 @@ select.admin-input {
   cursor: pointer;
 }
 
+/* 多张配图：已选的排在下面，点一下就移除 */
+.admin-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.admin-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0;
+  padding: 4px 9px;
+  border: 1px solid var(--border-soft);
+  border-radius: 999px;
+  background: var(--bg);
+  color: var(--muted);
+  cursor: pointer;
+  transition:
+    border-color 160ms ease,
+    color 160ms ease;
+}
+
+.admin-chip span {
+  font-size: 13px;
+  line-height: 1;
+}
+
+.admin-chip:hover {
+  border-color: #c0392b;
+  color: #c0392b;
+}
+
 .admin-check {
   display: flex;
   align-items: center;

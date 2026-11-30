@@ -191,6 +191,22 @@
   color: var(--bg);
 }
 
+/* 缩略图右上角的「+N」：这一天还挂着几张 */
+.river__shot-count {
+  position: absolute;
+  left: 14px;
+  top: -87px;
+  font-size: 9px;
+  font-weight: 800;
+  line-height: 1.4;
+  padding: 1px 4px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--fg);
+  pointer-events: none;
+}
+
 .river__label {
   position: absolute;
   left: 0;
@@ -463,12 +479,44 @@
   gap: 7px;
 }
 
-.river__entry-img {
-  width: 100%;
-  max-height: 240px;
-  object-fit: cover;
-  border-radius: var(--radius-sm);
+/* 一条时间点的配图：一张就整幅，多张排成两列小方格，点开进灯箱 */
+.river__entry-gallery {
+  display: grid;
+  gap: 6px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.river__entry-gallery[data-count='one'] {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.river__entry-shot {
+  display: block;
+  padding: 0;
   border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+  background: var(--border-soft);
+  cursor: zoom-in;
+  line-height: 0;
+}
+
+.river__entry-shot img {
+  display: block;
+  width: 100%;
+  max-width: none;
+  height: 100%;
+  aspect-ratio: 1 / 1;
+  object-fit: cover;
+  transition: transform 420ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.river__entry-gallery[data-count='one'] .river__entry-shot img {
+  aspect-ratio: 4 / 3;
+}
+
+.river__entry-shot:hover img {
+  transform: scale(1.04);
 }
 
 .river__entry-title {
@@ -530,6 +578,11 @@
     top: -64px;
   }
 
+  .river__shot-count {
+    left: 8px;
+    top: -71px;
+  }
+
   /* 触屏的手指比鼠标粗，可点区域再放大一圈 */
   .river__node::before {
     left: -22px;
@@ -574,6 +627,7 @@
 
   .river__dot,
   .river__thumb,
+  .river__entry-shot img,
   .river__mini-view {
     transition: none;
   }

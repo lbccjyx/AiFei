@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { timeline, type TimelineItem } from '../data/timeline';
+import { photosOf, timeline, type TimelineItem } from '../data/timeline';
 import { chapterOf } from '../data/chapters';
 import { daysSince } from '../lib/couple';
 import { formatDotDate } from '../lib/format';
 import { findPhoto, type Photo } from '../lib/photos';
 import { mergeTimeline, usePending } from '../lib/pending';
 import { isPlainClick, usePageReveal } from '../components/page-reveal-context';
+import PhotoLightbox from '../components/PhotoLightbox';
 import './TimelineView.css';
 
 /**
@@ -32,8 +33,16 @@ type Node = {
   items: TimelineItem[];
   major: boolean;
   pending: boolean;
-  photo?: Photo;
+  /** 这一天挂的全部照片，按条目顺序去重 */
+  photos: Photo[];
 };
+
+/** 一条时间点上的照片（兼容只有单张 photo 的旧数据） */
+function photosOfItem(item: TimelineItem): Photo[] {
+  return photosOf(item)
+    .map((name) => findPhoto(name))
+    .filter((photo): photo is Photo => Boolean(photo));
+}
 
 function dayOf(date: string): number {
   const [y, m, d] = date.split('-').map(Number);
@@ -57,10 +66,24 @@ export default function TimelineView() {
   /** 用户自己动过视图之后，就不再自动贴右边缘 */
   const userMoved = useRef(false);
 
+  /** 抽屉里点图 → 灯箱。photos 是这一整天的图，可以左右翻 */
+  const [lightbox, setLightbox] = useState<{ photos: Photo[]; index: number } | null>(null);
+  const lightboxRef = useRef(lightbox);
+  useEffect(() => {
+    lightboxRef.current = lightbox;
+  }, [lightbox]);
+
   /** 构建节点：同一天的几条聚合成一个点 */
   const nodes = useMemo<Node[]>(() => {
     const entries = mergeTimeline(timeline, pending.timeline);
     const list: Node[] = [];
+
+    const addPhotos = (node: Node, item: TimelineItem) => {
+      for (const photo of photosOfItem(item)) {
+        if (!node.photos.some((known) => known.name === photo.name)) node.photos.push(photo);
+      }
+    };
+
     for (const entry of entries) {
       const { item, pending: isPending } = entry;
       const last = list[list.length - 1];
@@ -68,17 +91,19 @@ export default function TimelineView() {
         last.items.push(item);
         last.major = last.major || Boolean(item.highlight);
         last.pending = last.pending || isPending;
-        if (!last.photo && item.photo) last.photo = findPhoto(item.photo) ?? undefined;
+        addPhotos(last, item);
         continue;
       }
-      list.push({
+      const node: Node = {
         key: `${item.date}-${list.length}`,
         date: item.date,
         items: [item],
         major: Boolean(item.highlight),
         pending: isPending,
-        photo: item.photo ? (findPhoto(item.photo) ?? undefined) : undefined,
-      });
+        photos: [],
+      };
+      addPhotos(node, item);
+      list.push(node);
     }
     return list;
   }, [pending.timeline]);
@@ -234,6 +259,8 @@ export default function TimelineView() {
   /** 键盘 */
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
+      // 灯箱开着的时候 Esc / 方向键归它管，别把时间表的抽屉也一起关了
+      if (lightboxRef.current) return;
       if (event.key === 'Escape') {
         setActiveIndex(null);
         reset();
@@ -349,6 +376,13 @@ export default function TimelineView() {
 
   const active = activeIndex === null ? null : nodes[activeIndex];
 
+  /** 打开灯箱：翻的是这**一整天**的图，而不只是点中的那一条 */
+  const openLightbox = (node: Node, name: string) => {
+    if (node.photos.length === 0) return;
+    const index = node.photos.findIndex((photo) => photo.name === name);
+    setLightbox({ photos: node.photos, index: index < 0 ? 0 : index });
+  };
+
   /** 控件上那个「2026 · 11月」：视野中心最近的节点 */
   const currentLabel = (() => {
     if (!placed.length) return '';
@@ -424,14 +458,17 @@ export default function TimelineView() {
             {entry.node.items.length > 1 ? (
               <span className="river__count">{entry.node.items.length}</span>
             ) : null}
-            {entry.node.photo ? (
+            {entry.node.photos.length > 0 ? (
               <img
                 className="river__thumb"
-                src={entry.node.photo.thumb ?? entry.node.photo.src}
+                src={entry.node.photos[0].thumb ?? entry.node.photos[0].src}
                 alt=""
                 loading="lazy"
                 decoding="async"
               />
+            ) : null}
+            {entry.node.photos.length > 1 ? (
+              <span className="river__shot-count">+{entry.node.photos.length - 1}</span>
             ) : null}
             {labelled[index].showLabel ? (
               <span
@@ -540,17 +577,31 @@ export default function TimelineView() {
 
           <div className="river__drawer-body">
             {active.items.map((item) => {
-              const photo = item.photo ? findPhoto(item.photo) : undefined;
+              const shots = photosOfItem(item);
               return (
                 <article className="river__entry" key={`${item.date}-${item.title}`}>
-                  {photo ? (
-                    <img
-                      className="river__entry-img"
-                      src={photo.thumb ?? photo.src}
-                      alt={photo.caption}
-                      loading="lazy"
-                      decoding="async"
-                    />
+                  {shots.length > 0 ? (
+                    <div
+                      className="river__entry-gallery"
+                      data-count={shots.length === 1 ? 'one' : 'many'}
+                    >
+                      {shots.map((photo) => (
+                        <button
+                          type="button"
+                          key={photo.name}
+                          className="river__entry-shot"
+                          onClick={() => openLightbox(active, photo.name)}
+                          aria-label={`看大图：${photo.caption}`}
+                        >
+                          <img
+                            src={photo.thumb ?? photo.src}
+                            alt={photo.caption}
+                            loading="lazy"
+                            decoding="async"
+                          />
+                        </button>
+                      ))}
+                    </div>
                   ) : null}
                   <h3 className="river__entry-title">{item.title}</h3>
                   {item.text ? <p className="river__entry-text">{item.text}</p> : null}
@@ -560,6 +611,15 @@ export default function TimelineView() {
             })}
           </div>
         </aside>
+      ) : null}
+
+      {lightbox ? (
+        <PhotoLightbox
+          photos={lightbox.photos}
+          index={lightbox.index}
+          onClose={() => setLightbox(null)}
+          onIndexChange={(index) => setLightbox((current) => (current ? { ...current, index } : current))}
+        />
       ) : null}
     </div>
   );

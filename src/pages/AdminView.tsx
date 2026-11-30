@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
 import { CATEGORIES, todos as builtTodos, type Todo, type TodoCategory } from '../data/todos';
-import { timeline as builtTimeline, type TimelineItem } from '../data/timeline';
+import { photosOf, timeline as builtTimeline, type TimelineItem } from '../data/timeline';
 import { photos } from '../lib/photos';
 import { photoCaptions } from '../data/photos';
 import {
@@ -212,14 +212,19 @@ export default function AdminView() {
   };
 
   /* ---------- 时间表 ---------- */
-  const [form, setForm] = useState({
+  /** 表单里「没填就不写进 JSON」的字段多，统一从空表单起步 */
+  const emptyForm = () => ({
     date: today(),
     title: '',
     text: '',
     tag: '',
     highlight: false,
-    photo: '',
+    photos: [] as string[],
   });
+
+  const [form, setForm] = useState(emptyForm);
+  /** 配图下拉当前选中的文件名，点「添加」才进 form.photos */
+  const [photoPick, setPhotoPick] = useState('');
   const [tlMsg, setTlMsg] = useState('');
   const [remote, setRemote] = useState<{ list: TimelineItem[]; sha: string } | null>(null);
   const [remoteState, setRemoteState] = useState<'idle' | 'loading' | 'ready' | 'error'>('idle');
@@ -291,7 +296,8 @@ export default function AdminView() {
 
   const resetForm = () => {
     setEditing(null);
-    setForm({ date: today(), title: '', text: '', tag: '', highlight: false, photo: '' });
+    setForm(emptyForm());
+    setPhotoPick('');
     setTlMsg('');
   };
 
@@ -301,14 +307,27 @@ export default function AdminView() {
     setEditing(index);
     setConfirming(null);
     setTlMsg('');
+    setPhotoPick('');
     setForm({
       date: item.date,
       title: item.title,
       text: item.text ?? '',
       tag: item.tag ?? '',
       highlight: Boolean(item.highlight),
-      photo: item.photo ?? '',
+      photos: photosOf(item),
     });
+  };
+
+  const addPhoto = (name: string) => {
+    if (!name) return;
+    setForm((current) =>
+      current.photos.includes(name) ? current : { ...current, photos: [...current.photos, name] },
+    );
+    setPhotoPick('');
+  };
+
+  const removePhoto = (name: string) => {
+    setForm((current) => ({ ...current, photos: current.photos.filter((entry) => entry !== name) }));
   };
 
   /** 提交后 GitHub 会返回新 sha；万一没拿到就重读一次，避免下次写入 409 */
@@ -333,7 +352,7 @@ export default function AdminView() {
       ...(form.text.trim() ? { text: form.text.trim() } : {}),
       ...(form.tag.trim() ? { tag: form.tag.trim() } : {}),
       ...(form.highlight ? { highlight: true } : {}),
-      ...(form.photo ? { photo: form.photo } : {}),
+      ...(form.photos.length > 0 ? { photos: form.photos } : {}),
     };
     const isEdit = editing !== null;
     const next = isEdit
@@ -363,7 +382,8 @@ export default function AdminView() {
         }
       }
       setEditing(null);
-      setForm({ date: today(), title: '', text: '', tag: '', highlight: false, photo: '' });
+      setForm(emptyForm());
+      setPhotoPick('');
       setTlMsg(
         isEdit
           ? '✓ 已保存修改，约 1 分钟后时间表上生效。'
@@ -687,8 +707,12 @@ export default function AdminView() {
                       <>
                         <time className="admin-list__date">{item.date}</time>
                         <span className="admin-list__title">{item.title}</span>
-                        {item.photo ? (
-                          <span className="admin-list__flag">配图</span>
+                        {photosOf(item).length > 0 ? (
+                          <span className="admin-list__flag">
+                            {photosOf(item).length > 1
+                              ? `配图 ×${photosOf(item).length}`
+                              : '配图'}
+                          </span>
                         ) : null}
                         {item.highlight ? (
                           <span className="admin-list__flag">重要</span>
@@ -768,21 +792,51 @@ export default function AdminView() {
                     onChange={(event) => setForm({ ...form, tag: event.target.value })}
                   />
                 </label>
-                <label className="admin-field">
-                  <span>配图（可不填）</span>
+              </div>
+
+              <div className="admin-field">
+                <span>配图（可不填，可以加多张，第一张是时间表上的封面）</span>
+                <div className="admin-row">
                   <select
                     className="admin-input"
-                    value={form.photo}
-                    onChange={(event) => setForm({ ...form, photo: event.target.value })}
+                    value={photoPick}
+                    onChange={(event) => setPhotoPick(event.target.value)}
                   >
-                    <option value="">不配图</option>
+                    <option value="">选一张照片…</option>
                     {photoNames.map((name) => (
                       <option key={name} value={name}>
                         {name}
                       </option>
                     ))}
                   </select>
-                </label>
+                  <button
+                    type="button"
+                    className="admin-btn"
+                    onClick={() => addPhoto(photoPick)}
+                    disabled={!photoPick || form.photos.includes(photoPick)}
+                  >
+                    添加
+                  </button>
+                </div>
+                {form.photos.length > 0 ? (
+                  <ul className="admin-chips">
+                    {form.photos.map((name) => (
+                      <li key={name}>
+                        <button
+                          type="button"
+                          className="admin-chip"
+                          onClick={() => removePhoto(name)}
+                          title="点一下移除"
+                        >
+                          {name}
+                          <span aria-hidden="true">×</span>
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <span className="admin-hint">还没选照片。</span>
+                )}
               </div>
 
               <label className="admin-check">
