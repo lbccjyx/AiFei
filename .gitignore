@@ -47,3 +47,8 @@ _notes/
 # 本地渲染实验产物：渲染帧、录屏、调试脚本，动辄上 GB，永远不进仓库
 heart-morph/
 heart3d/
+
+# 本地实验/WIP：3D 模型与粒子形状实验，不进仓库
+public/models/
+src/lib/particle-shapes.ts
+src/components/HeartHero.tsx
