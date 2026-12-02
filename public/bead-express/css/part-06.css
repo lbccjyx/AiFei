@@ -47,14 +47,12 @@
 
 .queue-card.is-locked {
   cursor: not-allowed;
-  filter: saturate(0.35) brightness(0.85);
-  opacity: 0.5;
 }
 
 .queue-card.is-locked:hover,
 .queue-card.is-locked:active {
   transform: none;
-  filter: saturate(0.35) brightness(0.85);
+  filter: none;
 }
 
 .queue__hidden {
