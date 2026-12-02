@@ -258,16 +258,18 @@
   100% { transform: translateY(9px) scale(0.55); opacity: 0; }
 }
 
-/* The bead board is a pure white canvas from top to bottom. */
+/* Warm diagonal plinth, matching the empty parking slots. */
 .board.is-dense {
-  background: #ffffff;
+  background:
+    repeating-linear-gradient(135deg, #fffdf5 0 7px, #f6e2b5 7px 14px);
 }
 
 .quarry,
 .quarry__main,
 .board-column,
 .board-bezel {
-  background: #ffffff;
+  background:
+    repeating-linear-gradient(135deg, #fffdf5 0 7px, #f6e2b5 7px 14px);
 }
 
-/* Cyan beads keep their own color; only the exposed board behind them is white. */
+/* Cyan beads keep their own color; only the exposed board behind them is striped. */

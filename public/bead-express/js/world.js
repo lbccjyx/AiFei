@@ -271,20 +271,35 @@ function generateLevel(level) {
 }
 
 function createCars(regions) {
-  return COLORS.map((color, index) => ({
-    id: `car-${color.id}`,
-    colorIndex: index,
-    color,
-    capacity: regions[index].total,
-    people: regions[index].total,
-    loaded: 0,
-    slot: -1,
-    waiting: false,
-    activeWorkers: new Set(),
-    colorComplete: false,
-    completed: false,
-    departing: false
-  }));
+  const cars = [];
+  const chunkSize = 50;
+
+  regions.forEach((region, index) => {
+    const color = COLORS[index];
+    const total = region.total;
+    if (total <= 0) return;
+
+    const chunks = Math.ceil(total / chunkSize);
+    for (let part = 0; part < chunks; part += 1) {
+      const capacity = Math.min(chunkSize, total - part * chunkSize);
+      cars.push({
+        id: `car-${color.id}-${part + 1}`,
+        colorIndex: index,
+        color,
+        capacity,
+        people: capacity,
+        loaded: 0,
+        slot: -1,
+        waiting: false,
+        activeWorkers: new Set(),
+        colorComplete: false,
+        completed: false,
+        departing: false
+      });
+    }
+  });
+
+  return cars;
 }
 
 /* ------------------------------------------------------------------------

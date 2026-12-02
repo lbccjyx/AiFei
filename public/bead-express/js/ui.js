@@ -249,6 +249,7 @@ function completeLevel() {
   persistSave();
 
   launchConfetti();
+  sound.stopMusic();
   sound.win();
   showResult({
     elapsed,
@@ -552,6 +553,7 @@ function beginRun() {
   if (!navigator.userActivation || navigator.userActivation.hasBeenActive) {
     sound.unlock();
     sound.start();
+    sound.startMusic();
   }
   updateBoardState(false);
   updateAutoStatus();
@@ -740,6 +742,7 @@ function scheduleResize() {
 function bindEvents() {
   document.addEventListener('pointerdown', () => {
     sound.unlock();
+    if (state.phase === 'playing') sound.startMusic();
   }, { passive: true });
 
   dom.soundButton.addEventListener('click', () => sound.toggle());

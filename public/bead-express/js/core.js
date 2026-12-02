@@ -293,6 +293,10 @@ class SoundEngine {
   constructor() {
     this.context = null;
     this.master = null;
+    this.musicGain = null;
+    this.musicTimer = null;
+    this.musicOn = false;
+    this.musicStep = 0;
     this.enabled = save.sound !== false;
   }
 
@@ -306,6 +310,9 @@ class SoundEngine {
         this.master = this.context.createGain();
         this.master.gain.value = 0.52;
         this.master.connect(this.context.destination);
+        this.musicGain = this.context.createGain();
+        this.musicGain.gain.value = 0;
+        this.musicGain.connect(this.master);
       }
       if (this.context.state === 'suspended') {
         this.context.resume();
@@ -327,7 +334,8 @@ class SoundEngine {
       gain = 0.025,
       end = null,
       delay = 0,
-      attack = 0.008
+      attack = 0.008,
+      bus = null
     } = options;
 
     try {
@@ -346,7 +354,7 @@ class SoundEngine {
       envelope.gain.exponentialRampToValueAtTime(0.0001, start + duration);
 
       oscillator.connect(envelope);
-      envelope.connect(this.master);
+      envelope.connect(bus || this.master);
       oscillator.start(start);
       oscillator.stop(start + duration + 0.03);
     } catch (error) {
@@ -414,9 +422,22 @@ class SoundEngine {
   }
 
   breakBead() {
-    this.noise({ duration: 0.09, gain: 0.023, frequency: 2400 });
-    this.tone(150, { type: 'square', gain: 0.02, duration: 0.07, end: 64 });
-    this.tone(310, { type: 'square', gain: 0.011, duration: 0.04, end: 130, delay: 0.018 });
+    // Bright coin-like chime: a quick high sparkle followed by a soft bell.
+    [
+      [1318.51, 0.018, 0],
+      [1760.0, 0.014, 0.026],
+      [2093.0, 0.011, 0.052],
+      [2637.02, 0.007, 0.078]
+    ].forEach(([frequency, gain, delay]) => {
+      this.tone(frequency, {
+        type: 'sine',
+        gain,
+        duration: 0.22,
+        delay,
+        attack: 0.004
+      });
+    });
+    this.tone(880, { type: 'triangle', gain: 0.006, duration: 0.16, delay: 0.01 });
   }
 
   blocked() {
@@ -446,6 +467,69 @@ class SoundEngine {
     this.tone(640, { type: 'sine', gain: 0.01, duration: 0.32, end: 430, delay: 0.22 });
   }
 
+  startMusic() {
+    if (!this.enabled) return;
+    this.unlock();
+    if (!this.context || !this.musicGain) return;
+    this.musicOn = true;
+    this.musicGain.gain.cancelScheduledValues(this.context.currentTime);
+    this.musicGain.gain.setTargetAtTime(0.5, this.context.currentTime, 0.35);
+    if (this.musicTimer) return;
+
+    const melody = [
+      261.63, 329.63, 392.0, 523.25,
+      392.0, 329.63, 293.66, 349.23,
+      440.0, 587.33, 440.0, 349.23
+    ];
+    const bass = [130.81, 146.83, 164.81, 196.0];
+
+    const tick = () => {
+      if (!this.enabled || !this.musicOn || !this.context) return;
+      const index = this.musicStep % melody.length;
+      const note = melody[index];
+      this.tone(note, {
+        type: 'triangle',
+        gain: 0.014,
+        duration: 0.42,
+        attack: 0.03,
+        bus: this.musicGain
+      });
+      this.tone(note * 2, {
+        type: 'sine',
+        gain: 0.0035,
+        duration: 0.3,
+        delay: 0.04,
+        attack: 0.02,
+        bus: this.musicGain
+      });
+      if (index % 4 === 0) {
+        this.tone(bass[Math.floor(index / 4) % bass.length], {
+          type: 'sine',
+          gain: 0.008,
+          duration: 1.25,
+          attack: 0.06,
+          bus: this.musicGain
+        });
+      }
+      this.musicStep += 1;
+    };
+
+    tick();
+    this.musicTimer = window.setInterval(tick, 460);
+  }
+
+  stopMusic() {
+    this.musicOn = false;
+    if (this.musicTimer) {
+      window.clearInterval(this.musicTimer);
+      this.musicTimer = null;
+    }
+    if (this.context && this.musicGain) {
+      this.musicGain.gain.cancelScheduledValues(this.context.currentTime);
+      this.musicGain.gain.setTargetAtTime(0, this.context.currentTime, 0.3);
+    }
+  }
+
   start() {
     [392, 523.25, 659.25].forEach((note, index) => {
       this.tone(note, { type: 'triangle', gain: 0.021, duration: 0.3, delay: index * 0.06 });
@@ -470,6 +554,9 @@ class SoundEngine {
     if (this.enabled) {
       this.unlock();
       this.tone(698, { type: 'triangle', gain: 0.02, duration: 0.11 });
+      if (typeof state !== 'undefined' && state.phase === 'playing') this.startMusic();
+    } else {
+      this.stopMusic();
     }
     updateSoundButton();
     persistSave();

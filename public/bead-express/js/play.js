@@ -465,22 +465,12 @@ function buildWorkerRoute(car, cell) {
 
 function buildExitPoints(route) {
   const boardRect = dom.board.getBoundingClientRect();
-  const tail = { x: route.stand.x, y: boardRect.bottom + 26 };
-
-  if (!route.bottomTarget && route.standKey !== null) {
-    const path = pathFromBottom(route.standKey);
-    if (path) {
-      return dedupePoints(
-        path
-          .slice()
-          .reverse()
-          .map(key => cellCenter(state.cells[key]))
-          .concat(tail)
-      );
-    }
-  }
-
-  return dedupePoints([route.stand, tail]);
+  const goLeft = route.stand.x < boardRect.left + boardRect.width / 2;
+  const sideX = goLeft ? boardRect.left - 14 : boardRect.right + 14;
+  return dedupePoints([
+    route.stand,
+    { x: sideX, y: route.stand.y }
+  ]);
 }
 
 async function animateAlong(worker, points, duration) {
@@ -569,7 +559,9 @@ function breakBead(car, cell) {
 
   if (region.remaining <= 0) {
     region.cleared = true;
-    car.colorComplete = true;
+    state.cars.forEach(item => {
+      if (item.colorIndex === car.colorIndex) item.colorComplete = true;
+    });
     state.clearedRegions += 1;
     updateRegionStats();
     sound.unlockColor();
@@ -587,7 +579,6 @@ function breakBead(car, cell) {
 
 function departCar(car) {
   if (!car || car.completed || car.departing) return;
-  if (car.activeWorkers.size > 0) return;
   clearWaitingWorker(car);
   car.departing = true;
   updateCarElement(car, state.carElements.get(car.id));
@@ -759,6 +750,7 @@ function spawnWorker(car, cell) {
 
   updateCarElement(car, state.carElements.get(car.id));
   updateAutoStatus();
+  if (car.people === 0) departCar(car);
 
   const now = performance.now();
   if (now - lastSpawnSoundAt > 90) {
