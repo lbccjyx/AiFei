@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#090b10">
+  <meta name="description" content="彩珠列车——从四列发车队列派车，车厢弹出像素小兵，自己寻路敲碎有空位的彩珠。">
+  <title>彩珠列车 · Bead Express</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' fill='%23090b10'/%3E%3Crect x='10' y='18' width='44' height='28' fill='%23f5c542'/%3E%3Crect x='16' y='24' width='12' height='10' fill='%23090b10'/%3E%3Crect x='34' y='24' width='12' height='10' fill='%23090b10'/%3E%3Crect x='14' y='46' width='10' height='8' fill='%239aa3b2'/%3E%3Crect x='40' y='46' width='10' height='8' fill='%239aa3b2'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="css/part-01.css?v=81">
+  <link rel="stylesheet" href="css/part-02.css?v=81">
+  <link rel="stylesheet" href="css/part-03.css?v=81">
+  <link rel="stylesheet" href="css/part-04.css?v=81">
+  <link rel="stylesheet" href="css/part-05.css?v=81">
+  <link rel="stylesheet" href="css/part-06.css?v=81">
+  <link rel="stylesheet" href="css/part-07.css?v=81">
+  <link rel="stylesheet" href="css/part-08.css?v=81">
+</head>
+<body>
+  <div class="ambient" aria-hidden="true">
+    <div class="ambient__grid"></div>
+    <div class="ambient__stars"></div>
+    <div class="ambient__dither"></div>
+  </div>
+
+  <div class="app" id="app">
+    <header class="topbar">
+      <div class="brand" aria-label="彩珠列车 Bead Express">
+        <span class="brand__mark" aria-hidden="true">
+          <i class="brand__pixel brand__pixel--1"></i>
+          <i class="brand__pixel brand__pixel--2"></i>
+          <i class="brand__pixel brand__pixel--3"></i>
+          <i class="brand__pixel brand__pixel--4"></i>
+        </span>
+        <span class="brand__copy">
+          <h1>彩珠列车</h1>
+          <p>BEAD EXPRESS</p>
+        </span>
+      </div>
+
+      <div class="hud">
+        <div class="hud__cell hud__cell--level" id="hud-level-cell" role="button" tabindex="0" title="选择关卡">
+          <span class="hud__label">关卡</span>
+          <strong class="hud__value" id="hud-level">01</strong>
+        </div>
+        <div class="hud__cell hud__cell--score">
+          <span class="hud__label">得分</span>
+          <strong class="hud__value" id="hud-score">0</strong>
+        </div>
+        <div class="hud__cell hud__cell--time">
+          <span class="hud__label">用时</span>
+          <strong class="hud__value hud__value--time" id="hud-time">00:00</strong>
+        </div>
+        <div class="hud__actions">
+          <button class="icon-btn" id="btn-sound" type="button" aria-label="关闭音效" title="音效">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square" stroke-linejoin="miter" aria-hidden="true">
+              <path d="M4 9h4l5-4v14l-5-4H4V9Z"/>
+              <path class="sound-wave" d="M16 8.5h4v7h-4"/>
+              <path class="sound-slash" d="M4 4 20 20"/>
+            </svg>
+          </button>
+          <button class="icon-btn" id="btn-help" type="button" aria-label="玩法说明" title="玩法说明">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square" stroke-linejoin="miter" aria-hidden="true">
+              <rect x="3" y="3" width="18" height="18"/>
+              <path d="M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.7.4-1 .9-1 1.7"/>
+              <path d="M12 16.5h.01"/>
+            </svg>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <div class="subbar">
+      <div class="station">
+        <span class="eyebrow">STATION <b id="station-code">01</b></span>
+        <strong class="station__name" id="station-name">新手矿脉</strong>
+      </div>
+
+      <div class="subbar__rule" aria-hidden="true"><i></i><i></i><i></i></div>
+
+      <div class="board-stats">
+        <span class="stat-pill"><i class="stat-pill__dot"></i>剩余 <b id="hud-remaining">169</b></span>
+        <span class="stat-pill stat-pill--regions">
+          <i class="stat-pill__blocks" aria-hidden="true"></i>
+          <b id="region-cleared">0</b>/<b id="region-total">8</b> 区
+        </span>
+      </div>
+    </div>
+
+    <main class="stage" id="stage">
+      <aside class="queue" aria-label="发车队列">
+        <div class="queue__head">
+          <span>发车队列</span>
+          <b id="queue-count">8/8</b>
+        </div>
+        <div class="queue__list" id="queue-list" role="group" aria-label="四列发车队列，只有第一排可选"></div>
+        <div class="queue__hidden" id="queue-hidden" aria-hidden="true">
+          <i></i><i></i><i></i>
+          <span>+3 待发</span>
+        </div>
+      </aside>
+
+      <div class="quarry" id="quarry">
+        <div class="quarry__frame" aria-hidden="true"></div>
+        <div class="quarry__bolts" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+
+        <div class="quarry__plaque" aria-hidden="true">
+          <span>珠墙 <b id="vein-code">01</b></span>
+          <i></i>
+          <span>区域 <b id="vein-regions">08</b></span>
+        </div>
+
+        <div class="quarry__main">
+          <div class="board-column" id="board-column">
+            <div class="board-bezel">
+              <div class="board" id="board" role="group" aria-label="彩珠墙"></div>
+            </div>
+            <div class="quarry__mouth" aria-hidden="true">
+              <span class="quarry__mouth-line"></span>
+              <span class="quarry__mouth-label">开 口</span>
+              <span class="quarry__mouth-line"></span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <section class="dock" aria-label="车位">
+        <div class="dock__head">
+          <span class="eyebrow">PARKING</span>
+          <div class="auto-status" id="auto-status">
+            <i class="auto-status__dot" aria-hidden="true"></i>
+            <span id="auto-status-text">等待派车</span>
+          </div>
+          <span class="dock__hint">点队列车厢派车 · 派出后不能召回</span>
+        </div>
+        <div class="slots" id="slots"></div>
+        <div class="rail" aria-hidden="true">
+          <i></i><i></i><i></i><i></i>
+        </div>
+      </section>
+    </main>
+
+    <footer class="footer">
+      <span class="footer__tip"><b>小兵自动寻路</b><i></i><b>车厢不能召回</b></span>
+      <span class="footer__mark">BEAD EXPRESS</span>
+    </footer>
+  </div>
+
+  <div class="worker-layer" id="worker-layer" aria-hidden="true"></div>
+  <div class="toast-wrap" id="toast-wrap" role="status" aria-live="polite"></div>
+  <div class="fly-layer" id="fly-layer" aria-hidden="true"></div>
+
+  <div class="modal-layer" id="modal" hidden>
+    <div class="modal-card" id="modal-card" role="dialog" aria-modal="true" aria-labelledby="modal-title" tabindex="-1">
+      <button class="modal-close" id="modal-close" type="button" aria-label="关闭">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="square" aria-hidden="true"><path d="M6 6h12v12H6z" opacity="0"/><path d="m6 6 12 12M18 6 6 18"/></svg>
+      </button>
+      <div class="modal-content" id="modal-content"></div>
+    </div>
+  </div>
+
+  <canvas class="confetti" id="confetti" aria-hidden="true"></canvas>
+
+  <script src="js/pictures.js?v=81"></script>
+  <script src="js/core.js?v=81"></script>
+  <script src="js/worker-sprite.js?v=81"></script>
+  <script src="js/world.js?v=81"></script>
+  <script src="js/play.js?v=81"></script>
+  <script src="js/ui.js?v=81"></script>
+</body>
+</html>
