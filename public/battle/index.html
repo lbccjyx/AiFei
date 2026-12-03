@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>随机中世纪战役 · 指挥官模式</title>
+  <meta name="description" content="单方指挥、单方 AI 的中世纪实时战斗。你下达军团命令，士兵自己作战。">
+  <meta name="theme-color" content="#16110b">
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5.5v13l10.5-6.5z" fill="currentColor"/></symbol>
+    <symbol id="i-pause" viewBox="0 0 24 24"><rect x="6.5" y="5.5" width="3.5" height="13" rx="1" fill="currentColor"/><rect x="14" y="5.5" width="3.5" height="13" rx="1" fill="currentColor"/></symbol>
+    <symbol id="i-next" viewBox="0 0 24 24"><path d="M5.5 6v12l9-6z" fill="currentColor"/><path d="M18.5 6v12"/></symbol>
+    <symbol id="i-sound" viewBox="0 0 24 24"><path d="M3.5 9.5H7L11.5 5.5v13L7 14.5H3.5z"/><path d="M15 9a4 4 0 0 1 0 6"/><path d="M17.5 6.5a7.5 7.5 0 0 1 0 11"/></symbol>
+    <symbol id="i-sound-off" viewBox="0 0 24 24"><path d="M3.5 9.5H7L11.5 5.5v13L7 14.5H3.5z"/><path d="M15.5 9.5l5 5M20.5 9.5l-5 5"/></symbol>
+    <symbol id="i-spear" viewBox="0 0 24 24"><path d="M4 20L18 6"/><path d="M18 3v5h-5M15 3h6v6"/></symbol>
+    <symbol id="i-bow" viewBox="0 0 24 24"><path d="M5 4c8 2 11 7 11 16"/><path d="M5 4l14 16"/><path d="M16 3l4 1-1 4"/></symbol>
+    <symbol id="i-horse" viewBox="0 0 24 24"><path d="M4 19h9c3 0 5-2 5-5 0-4-3-7-7-9 0 2-1 3-2 4L4 12"/><path d="M9 19v-3M15 19v-3"/></symbol>
+  </svg>
+
+  <canvas id="view" aria-label="战场"></canvas>
+
+  <div id="hud">
+    <header id="teams" aria-live="off"></header>
+    <div id="meta">
+      <span id="field"></span>
+      <span id="clock">00:00</span>
+      <span id="seed" hidden></span>
+    </div>
+
+    <ol id="feed" aria-live="polite"></ol>
+
+    <section id="command" hidden aria-label="军团命令">
+      <div class="cmd-head">
+        <span class="cmd-title">军团命令</span>
+        <span class="cmd-hint" id="cmd-hint">点击战场上的军团</span>
+      </div>
+      <div class="corps" id="corps"></div>
+      <div class="orders" id="orders"></div>
+    </section>
+
+    <nav id="controls" aria-label="Controls">
+      <button id="btn-pause" title="暂停（空格）" aria-label="暂停"><svg class="icon"><use href="#i-pause"/></svg></button>
+      <button id="btn-speed" title="速度（+ / −）" aria-label="速度">1×</button>
+      <button id="btn-sound" title="声音" aria-label="声音"><svg class="icon"><use href="#i-sound"/></svg></button>
+      <button id="btn-next" title="重开一场" aria-label="重开一场"><svg class="icon"><use href="#i-next"/></svg></button>
+    </nav>
+
+    <div id="banner" hidden>
+      <div class="sheet">
+        <div class="kicker"></div>
+        <div class="title"></div>
+        <div class="sub"></div>
+        <div class="campaign-line" id="banner-line" hidden></div>
+        <div class="stats" id="banner-stats"></div>
+        <div class="actions">
+          <button id="btn-again" class="primary">再战一场</button>
+          <button id="btn-camp">返回营地</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="touchbar" hidden>
+      <span id="touch-status"></span>
+      <button id="touch-clear" aria-label="取消选择">×</button>
+    </div>
+    <div id="marquee" hidden></div>
+  </div>
+
+  <div id="setup" class="overlay">
+    <div class="card">
+      <p class="kicker">RANDOM MEDIEVAL BATTLES</p>
+      <h1>指挥官模式</h1>
+      <p class="lede">两军相对，你指挥其一。士兵自己寻敌、结阵、放箭、搏杀——<b>你只下达军团命令。</b></p>
+
+      <div class="pick">
+        <span class="label">选择你的旗帜</span>
+        <div class="sides" id="side-pick">
+          <button data-side="blue" aria-pressed="true"><i class="swatch" style="--s:hsl(208 62% 50%)"></i><span>蓝方</span></button>
+          <button data-side="red" aria-pressed="false"><i class="swatch" style="--s:hsl(352 62% 50%)"></i><span>红方</span></button>
+        </div>
+      </div>
+
+      <div class="pick">
+        <span class="label">军队规模</span>
+        <div class="sizes" id="host-pick"></div>
+      </div>
+
+      <div class="mustered" id="mustered"></div>
+
+      <button id="start" class="primary wide">单场战斗</button>
+      <a class="ghost wide" href="mine/index.html">战役：先去矿场清珠子 →</a>
+      <p class="fine">单场战斗用的是固定编制；战役里清掉多少珠子，就带多少人上战场。</p>
+    </div>
+  </div>
+
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>
