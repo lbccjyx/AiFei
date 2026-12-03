@@ -57,8 +57,16 @@ const MODULES = [
     href: `${import.meta.env.BASE_URL}bead-express/`,
   },
   {
-    id: 'gallery',
+    id: 'battle',
     no: '05',
+    title: '中世纪战役',
+    meta: '单方指挥 · 手机可玩',
+    desc: '挖空珠墙，把珠子编成军队，再去和守军打一仗。',
+    href: `${import.meta.env.BASE_URL}battle/mine/`,
+  },
+  {
+    id: 'gallery',
+    no: '06',
     title: '照片',
     meta: `${photos.length} 张`,
     desc: '按下快门的那一秒，其他都变模糊了。',

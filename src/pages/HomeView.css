@@ -196,7 +196,7 @@
 
 @media (min-width: 900px) {
   .home__modules {
-    grid-template-columns: repeat(5, minmax(0, 1fr));
+    grid-template-columns: repeat(6, minmax(0, 1fr));
   }
 
   .home__modules .home__module {
