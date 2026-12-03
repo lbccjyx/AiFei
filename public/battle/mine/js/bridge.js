@@ -117,54 +117,101 @@
   const reducedMotion = () =>
     typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-  // The miners come back out of the wall, gather in front of it and form up under a
-  // pennant, so the army is already standing when the roster appears.
+  // The miners come back out of the wall and form up by company — one knot of men under
+  // its own pennant, labelled — so the roster that follows is already standing there.
   function rally(payload, done) {
     const layer = document.getElementById('worker-layer');
     const board = document.getElementById('board');
-    if (!layer || !board || typeof workerMarkup !== 'function') {
+    let finished = false;
+    const finish = () => {
+      if (finished) return;
+      finished = true;
+      window.removeEventListener('pointerdown', finish, true);
       done();
+    };
+    if (!layer || !board || typeof workerMarkup !== 'function') {
+      finish();
       return;
     }
-    const r = board.getBoundingClientRect();
-    const cx = r.left + r.width / 2;
-    const cy = Math.min(r.bottom + 20, window.innerHeight - 96);
-    const cols = 6, rows = 2, gapX = 26, gapY = 20;
-    const colors = [];
-    for (const col of payload.byColor) for (let i = 0; i < Math.max(1, Math.round(col.count / 60)); i++) colors.push(col);
-    if (!colors.length) colors.push({ hex: '#f5c542' });
+    // A tap anywhere skips the muster and shows the sheet at once.
+    window.addEventListener('pointerdown', finish, true);
 
-    const nodes = [];
-    for (let i = 0; i < cols * rows; i++) {
-      const el = document.createElement('div');
-      el.className = 'worker muster-worker';
-      el.innerHTML = `<div class="worker__sprite"><div class="worker__figure">${workerMarkup(colors[i % colors.length])}</div></div>`;
-      el.style.left = '-17px';
-      el.style.top = '-44px';
-      el.style.transform = `translate(${r.left - 6 + ((i % 4) * (r.width + 12)) / 3}px, ${r.bottom + 34 + (i < cols ? 0 : 22)}px)`;
-      layer.append(el);
-      nodes.push(el);
+    // One frame, so the board has its final measured size (auto=… jumps in early).
+    requestAnimationFrame(() => {
+      const r = board.getBoundingClientRect();
+      if (r.width < 40) {
+        finish();
+        return;
+      }
+      const reduced = reducedMotion();
+      const cx = r.left + r.width / 2;
+      const cy = Math.max(r.top + 120, r.bottom - 40);
+      const groups = payload.companies.length ? payload.companies : [{ type: 'spear', count: 40 }];
+      const n = Math.min(4, groups.length);
+      const gap = Math.min(88, (r.width - 26) / n);
+      const colorsOf = (type) => payload.byColor.filter((c) => COLOR_TYPE[c.id] === type);
+      const nodes = [];
 
-      const col = i % cols, row = Math.floor(i / cols);
-      const tx = cx + (col - (cols - 1) / 2) * gapX;
-      const ty = cy + row * gapY;
-      window.setTimeout(() => {
-        el.classList.add('is-walking');
-        el.style.transition = 'transform 0.8s cubic-bezier(0.2, 0.7, 0.3, 1)';
-        el.style.transform = `translate(${tx}px, ${ty}px)`;
-        window.setTimeout(() => el.classList.remove('is-walking'), 820);
-      }, 60 + i * 28);
-    }
+      for (let gi = 0; gi < n; gi++) {
+        const co = groups[gi];
+        const gx = cx + (gi - (n - 1) / 2) * gap;
+        const cols = colorsOf(co.type);
+        const tint = cols[0]?.hex ?? '#e0a325';
 
-    const flag = document.createElement('div');
-    flag.className = 'muster-flag';
-    flag.style.transform = `translate(${cx - 1}px, ${cy - 58}px)`;
-    layer.append(flag);
-    nodes.push(flag);
-    window.setTimeout(() => flag.classList.add('is-up'), 700);
+        for (let k = 0; k < 4; k++) {
+          const el = document.createElement('div');
+          el.className = 'worker muster-worker';
+          const col = cols.length ? cols[k % cols.length] : { hex: tint };
+          el.innerHTML = `<div class="worker__sprite"><div class="worker__figure">${workerMarkup(col)}</div></div>`;
+          el.style.left = '-17px';
+          el.style.top = '-44px';
+          el.style.transform = `translate(${r.left + 8 + ((gi * r.width) / n)}, ${r.bottom + 30 + (k % 2) * 10}px)`;
+          layer.append(el);
+          nodes.push(el);
 
-    window.setTimeout(done, reducedMotion() ? 0 : 1500);
-    return nodes;
+          const tx = gx + (k % 2 ? 11 : -11);
+          const ty = cy + Math.floor(k / 2) * 17;
+          window.setTimeout(() => {
+            if (!reduced) {
+              el.classList.add('is-walking');
+              el.style.transition = 'transform 0.85s cubic-bezier(0.2, 0.7, 0.3, 1)';
+            }
+            el.style.transform = `translate(${tx}px, ${ty}px)`;
+            if (!reduced) window.setTimeout(() => el.classList.remove('is-walking'), 880);
+          }, reduced ? 0 : 60 + gi * 70 + k * 26);
+        }
+
+        const flag = document.createElement('div');
+        flag.className = 'muster-flag';
+        flag.style.setProperty('--flag', tint);
+        flag.style.transform = `translate(${gx - 1}px, ${cy - 62}px)`;
+        layer.append(flag);
+        nodes.push(flag);
+
+        const label = document.createElement('div');
+        label.className = 'muster-squad-label';
+        label.textContent = TYPE_LABEL[co.type] ?? co.type;
+        label.style.left = `${gx}px`;
+        label.style.top = `${cy + 40}px`;
+        layer.append(label);
+        nodes.push(label);
+        window.setTimeout(() => {
+          flag.classList.add('is-up');
+          label.classList.add('is-up');
+        }, reduced ? 0 : 720 + gi * 90);
+      }
+
+      const caption = document.createElement('div');
+      caption.className = 'muster-caption';
+      caption.textContent = '集结部队';
+      caption.style.left = `${cx}px`;
+      caption.style.top = `${cy - 96}px`;
+      layer.append(caption);
+      nodes.push(caption);
+      window.setTimeout(() => caption.classList.add('is-up'), reduced ? 0 : 260);
+
+      window.setTimeout(finish, reduced ? 1400 : 2700);
+    });
   }
 
   function chipMarkup(col) {
@@ -204,7 +251,7 @@
   function closeMuster() {
     const node = document.querySelector('.muster');
     if (node) node.remove();
-    for (const el of document.querySelectorAll('.muster-worker, .muster-flag')) el.remove();
+    for (const el of document.querySelectorAll('.muster-worker, .muster-flag, .muster-squad-label, .muster-caption')) el.remove();
     mustered = false;
   }
 
@@ -245,9 +292,8 @@
       if (go) window.setTimeout(() => go.focus({ preventScroll: true }), 60);
     };
 
-    // The squad forms up first, then the roster drops over it.
-    if (reducedMotion()) show();
-    else rally(payload, show);
+    // The squad forms up first, then the roster drops over it. (A tap skips ahead.)
+    rally(payload, show);
   }
 
   window.gbToBattle = openMuster;
