@@ -349,11 +349,33 @@ function updateRegiment(state, reg, dt) {
   const aimTarget = ordered && ordered.alive > 0 && !ordered.routed ? ordered : null;
   if (reg.type === 'archer') archerVolley(state, reg, dt, t, aimTarget);
 
-  const goal = commanded ? orderGoal(state, reg, dt, t) : aiGoal(state, reg, dt);
+  // The player's army never acts on its own: without an order it holds the ground it
+  // was left on. Its men still fight what reaches them, and its bows still loose.
+  const goal = commanded
+    ? orderGoal(state, reg, dt, t)
+    : reg.team === state.playerTeam
+      ? passiveGoal(state, reg)
+      : aiGoal(state, reg, dt);
   applyGoal(state, reg, goal, dt);
 }
 
 // --- where the block wants to stand -------------------------------------------------
+
+// The player's companies have no AI of their own: they stand where they were left,
+// face the nearest enemy, and let their men do the fighting.
+function passiveGoal(state, reg) {
+  let face = reg.facing;
+  let best = null, bestD = Infinity;
+  for (const e of state.regiments) {
+    if (e.team === reg.team || !e.alive || e.routed) continue;
+    const d = Math.hypot(e.cx - reg.cx, e.cy - reg.cy);
+    if (d < bestD) { bestD = d; best = e; }
+  }
+  if (best) face = Math.atan2(best.cy - reg.cy, best.cx - reg.cx);
+  const wheel = reg.type === 'spear' ? braceFace(state, reg) : null;
+  if (wheel !== null) face = wheel;
+  return { gx: reg.ax, gy: reg.ay, face, pace: 0 };
+}
 
 // Default regiment AI: pick the ground to march on, given reg.target.
 function aiGoal(state, reg, dt) {

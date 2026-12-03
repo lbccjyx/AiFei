@@ -162,6 +162,7 @@ function startBattle({ seed = randomSeed(), side = game.side, host = game.host, 
   game.cmd = new Commander(state);
   game.over = false;
   game.endTimer = 0;
+  game.tip = coarse ? '框选你的军团 · 它们不会自行行动' : '';
   acc = 0;
   logSeen = 0;
 
@@ -293,7 +294,8 @@ function refreshCommand() {
     btn.setAttribute('aria-pressed', String(cmd.armed === k));
   }
   const label = selected.length ? cmd.describeSelection() : '';
-  el.hint.textContent = focusStatus(cmd) || cmd.lastMessage || (selected.length ? `${label}：选择命令` : '点击战场上的军团');
+  el.hint.textContent = focusStatus(cmd) || cmd.lastMessage ||
+    (selected.length ? `${label}：选择命令` : '你的军团不会自行行动 · 点选后下令');
   el.hint.classList.toggle('armed', !!cmd.armed);
   renderer.selected = cmd.selected;
   renderer.armed = cmd.armed;
@@ -307,9 +309,16 @@ function refreshTouchbar(cmd, selected) {
     return;
   }
   if (!selected.length) {
-    el.touchbar.hidden = true;
+    // Until the first selection, say out loud that this army will not move by itself.
+    if (game.tip) {
+      el.touchbar.hidden = false;
+      el.touchStatus.textContent = game.tip;
+    } else {
+      el.touchbar.hidden = true;
+    }
     return;
   }
+  game.tip = '';
   const men = selected.reduce((n, r) => n + r.alive, 0);
   const order = selected[0].order.type;
   const fs = focusStatus(cmd);
