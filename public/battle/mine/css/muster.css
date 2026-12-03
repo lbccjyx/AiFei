@@ -224,10 +224,58 @@
   from { opacity: 0; transform: translateY(6px); }
 }
 
+/* --- the squad forming up in front of the wall ------------------------------ */
+
+.muster-worker {
+  z-index: 2;
+  transition: transform 0.8s cubic-bezier(0.2, 0.7, 0.3, 1);
+}
+
+.muster-flag {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 1;
+  width: 2px;
+  height: 52px;
+  border-radius: 1px;
+  background: linear-gradient(180deg, #8a5f2a, #5a3a16);
+  opacity: 0;
+  transition: opacity 0.3s ease-out;
+}
+
+.muster-flag::after {
+  content: '';
+  position: absolute;
+  left: 2px;
+  top: 0;
+  width: 30px;
+  height: 18px;
+  border: 1px solid #a5751a;
+  border-radius: 0 3px 3px 0;
+  background: linear-gradient(180deg, #ffd465, #e0a325);
+  clip-path: polygon(0 0, 100% 0, 80% 50%, 100% 100%, 0 100%);
+  transform-origin: 0 50%;
+  animation: flag-wave 1.6s ease-in-out infinite alternate;
+}
+
+.muster-flag.is-up {
+  opacity: 1;
+}
+
+@keyframes flag-wave {
+  from { transform: skewY(-2deg) scaleX(0.96); }
+  to { transform: skewY(2deg) scaleX(1.04); }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .muster,
   .muster__sheet,
-  .muster__co {
+  .muster__co,
+  .muster-flag::after {
     animation: none;
+  }
+  .muster-worker {
+    transition: none;
   }
 }

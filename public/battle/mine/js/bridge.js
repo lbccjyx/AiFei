@@ -110,6 +110,59 @@
   const escapeHtml = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
   let mustered = false;
 
+  const reducedMotion = () =>
+    typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  // The miners come back out of the wall, gather in front of it and form up under a
+  // pennant, so the army is already standing when the roster appears.
+  function rally(payload, done) {
+    const layer = document.getElementById('worker-layer');
+    const board = document.getElementById('board');
+    if (!layer || !board || typeof workerMarkup !== 'function') {
+      done();
+      return;
+    }
+    const r = board.getBoundingClientRect();
+    const cx = r.left + r.width / 2;
+    const cy = Math.min(r.bottom + 20, window.innerHeight - 96);
+    const cols = 6, rows = 2, gapX = 26, gapY = 20;
+    const colors = [];
+    for (const col of payload.byColor) for (let i = 0; i < Math.max(1, Math.round(col.count / 60)); i++) colors.push(col);
+    if (!colors.length) colors.push({ hex: '#f5c542' });
+
+    const nodes = [];
+    for (let i = 0; i < cols * rows; i++) {
+      const el = document.createElement('div');
+      el.className = 'worker muster-worker';
+      el.innerHTML = `<div class="worker__sprite"><div class="worker__figure">${workerMarkup(colors[i % colors.length])}</div></div>`;
+      el.style.left = '-17px';
+      el.style.top = '-44px';
+      el.style.transform = `translate(${r.left - 6 + ((i % 4) * (r.width + 12)) / 3}px, ${r.bottom + 34 + (i < cols ? 0 : 22)}px)`;
+      layer.append(el);
+      nodes.push(el);
+
+      const col = i % cols, row = Math.floor(i / cols);
+      const tx = cx + (col - (cols - 1) / 2) * gapX;
+      const ty = cy + row * gapY;
+      window.setTimeout(() => {
+        el.classList.add('is-walking');
+        el.style.transition = 'transform 0.8s cubic-bezier(0.2, 0.7, 0.3, 1)';
+        el.style.transform = `translate(${tx}px, ${ty}px)`;
+        window.setTimeout(() => el.classList.remove('is-walking'), 820);
+      }, 60 + i * 28);
+    }
+
+    const flag = document.createElement('div');
+    flag.className = 'muster-flag';
+    flag.style.transform = `translate(${cx - 1}px, ${cy - 58}px)`;
+    layer.append(flag);
+    nodes.push(flag);
+    window.setTimeout(() => flag.classList.add('is-up'), 700);
+
+    window.setTimeout(done, reducedMotion() ? 0 : 1500);
+    return nodes;
+  }
+
   function chipMarkup(col) {
     return `<span class="muster__chip"><i style="--c:${col.hex}"></i><b>${escapeHtml(col.name)}</b><span>${col.count}颗</span></span>`;
   }
@@ -147,6 +200,7 @@
   function closeMuster() {
     const node = document.querySelector('.muster');
     if (node) node.remove();
+    for (const el of document.querySelectorAll('.muster-worker, .muster-flag')) el.remove();
     mustered = false;
   }
 
@@ -173,17 +227,23 @@
       return;
     }
 
-    const wrap = document.createElement('div');
-    wrap.className = 'muster';
-    wrap.setAttribute('role', 'dialog');
-    wrap.setAttribute('aria-modal', 'true');
-    wrap.innerHTML = `<div class="muster__sheet">${sheetMarkup(payload)}</div>`;
-    document.body.append(wrap);
+    const show = () => {
+      const wrap = document.createElement('div');
+      wrap.className = 'muster';
+      wrap.setAttribute('role', 'dialog');
+      wrap.setAttribute('aria-modal', 'true');
+      wrap.innerHTML = `<div class="muster__sheet">${sheetMarkup(payload)}</div>`;
+      document.body.append(wrap);
 
-    wrap.querySelector('.muster__go').addEventListener('click', () => launch(reason));
-    wrap.querySelector('.muster__redo').addEventListener('click', restartLevel);
-    const go = wrap.querySelector('.muster__go');
-    if (go) window.setTimeout(() => go.focus({ preventScroll: true }), 60);
+      wrap.querySelector('.muster__go').addEventListener('click', () => launch(reason));
+      wrap.querySelector('.muster__redo').addEventListener('click', restartLevel);
+      const go = wrap.querySelector('.muster__go');
+      if (go) window.setTimeout(() => go.focus({ preventScroll: true }), 60);
+    };
+
+    // The squad forms up first, then the roster drops over it.
+    if (reducedMotion()) show();
+    else rally(payload, show);
   }
 
   window.gbToBattle = openMuster;
