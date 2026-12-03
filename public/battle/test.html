@@ -1,0 +1,217 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>流程测试台 · Mine → Muster → Battle</title>
+  <meta name="theme-color" content="#12100c">
+  <style>
+    :root {
+      --bg: #12100c;
+      --panel: #1b1710;
+      --edge: rgba(232, 194, 106, 0.24);
+      --text: #f0e6d0;
+      --dim: #a89a7e;
+      --gold: #e8c26a;
+      --font: 'Palatino Linotype', Palatino, Georgia, 'Songti SC', 'Noto Serif SC', serif;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100%;
+      background: radial-gradient(120% 80% at 50% 0%, #241d12, #0d0b08 70%), var(--bg);
+      color: var(--text);
+      font: 14px/1.6 var(--font);
+      -webkit-font-smoothing: antialiased;
+    }
+    .wrap { max-width: 880px; margin: 0 auto; padding: 32px 20px 64px; }
+    .kicker { margin: 0; font-size: 10px; letter-spacing: 0.32em; color: var(--gold); text-transform: uppercase; }
+    h1 { margin: 6px 0 8px; font-size: clamp(22px, 4vw, 30px); }
+    .lede { margin: 0 0 26px; color: var(--dim); font-size: 13px; }
+    h2 { font-size: 13px; letter-spacing: 0.18em; color: var(--gold); text-transform: uppercase; margin: 0 0 10px; }
+    .levels { display: grid; gap: 12px; margin-bottom: 26px; }
+    .level {
+      display: grid;
+      grid-template-columns: 132px 1fr;
+      gap: 14px;
+      padding: 14px 16px;
+      border: 1px solid var(--edge);
+      border-radius: 12px;
+      background: linear-gradient(180deg, rgba(36, 29, 18, 0.85), rgba(20, 16, 10, 0.9));
+    }
+    .preview {
+      display: grid;
+      grid-template-columns: repeat(18, 1fr);
+      gap: 1px;
+      align-content: start;
+      width: 132px;
+      border-radius: 6px;
+      overflow: hidden;
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
+    }
+    .preview i { aspect-ratio: 1; display: block; }
+    .meta { min-width: 0; }
+    .meta b { font-size: 16px; }
+    .meta .sub { color: var(--dim); font-size: 12px; margin: 2px 0 10px; }
+    .row { display: flex; flex-wrap: wrap; gap: 8px; }
+    a.btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 8px 14px;
+      border: 1px solid var(--edge);
+      border-radius: 8px;
+      color: var(--text);
+      text-decoration: none;
+      font-size: 13px;
+      transition: border-color 0.15s, background 0.15s;
+    }
+    a.btn:hover { border-color: rgba(232, 194, 106, 0.6); background: rgba(232, 194, 106, 0.08); }
+    a.btn--go {
+      border-color: #a5751a;
+      background: linear-gradient(180deg, #e8c26a, #c69a3f);
+      color: #241a0c;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+    }
+    a.btn--go:hover { filter: brightness(1.06); background: linear-gradient(180deg, #e8c26a, #c69a3f); }
+    .direct { margin-bottom: 18px; }
+    .fine { color: var(--dim); font-size: 11px; line-height: 1.8; }
+    .fine code { color: var(--text); font-size: 11px; }
+    @media (max-width: 560px) {
+      .level { grid-template-columns: 1fr; }
+      .preview { width: 100%; max-width: 220px; }
+    }
+  </style>
+</head>
+<body>
+  <main class="wrap">
+    <p class="kicker">MINE → MUSTER → BATTLE</p>
+    <h1>流程测试台</h1>
+    <p class="lede">
+      三个 18×18 的小关卡（324 颗，标准关卡的 1/3），12 色铺满。
+      挖完或卡住就进「集结部队」，点出征上战场——「清 1/3」按钮直接跳到那一步，省掉挖矿。
+    </p>
+
+    <section class="levels" id="levels"></section>
+
+    <section class="direct">
+      <h2>直接进战斗</h2>
+      <div class="row">
+        <a class="btn" href="index.html">单场战斗（113 v 113）</a>
+        <a class="btn" href="mine/index.html?level=1">从第一关（水豚温泉）开始</a>
+        <a class="btn" href="index.html?army=1">读上一份军队（如果有）</a>
+      </div>
+    </section>
+
+    <p class="fine">
+      参数说明：<code>?level=N</code> 选关（1–7）；<code>&amp;skipintro=1</code> 跳过开场；
+      <code>&amp;auto=third</code> 把每色 1/3 记为已清并直接集结，<code>&amp;auto=full</code> 记为全清，
+      <code>&amp;auto=250</code> 则按指定颗数。<br>
+      换算：1 颗珠子 = 0.15 人；12 色按 长矛/剑盾/弓箭/骑兵 四类汇总；不足 40 人按比例补到 40。
+    </p>
+  </main>
+
+  <script>
+    const INK = {
+      W: '#F2EAD9', P: '#6C48B8', B: '#2F7CF6', K: '#2B3040', G: '#8C96A6', C: '#78D9F2',
+      O: '#FF8B3D', E: '#3FC276', R: '#F49AC2', Y: '#F4D35E', N: '#A9714B', T: '#5FD3B3',
+    };
+    const LEVELS = [
+      {
+        no: 5,
+        name: '彩虹靶心',
+        blurb: '12 色同心圆，越往外越暖。',
+        map: [
+          'TTNNYYRRRRRRYYNNTT',
+          'TNYYRREEEEEERRYYNT',
+          'NYYREEOOOOOOEERYYN',
+          'NYREEOOCCCCOOEERYN',
+          'YREEOCCGGGGCCOEERY',
+          'YREOCGGKKKKGGCOERY',
+          'REOOCGKBBBBKGCOOER',
+          'REOCGKBBPPBBKGCOER',
+          'REOCGKBPWWPBKGCOER',
+          'REOCGKBPWWPBKGCOER',
+          'REOCGKBBPPBBKGCOER',
+          'REOOCGKBBBBKGCOOER',
+          'YREOCGGKKKKGGCOERY',
+          'YREEOCCGGGGCCOEERY',
+          'NYREEOOCCCCOOEERYN',
+          'NYYREEOOOOOOEERYYN',
+          'TNYYRREEEEEERRYYNT',
+          'TTNNYYRRRRRRYYNNTT',
+        ],
+      },
+      {
+        no: 6,
+        name: '彩带',
+        blurb: '斜向 12 色缎带，每色约 27 颗。',
+        map: [
+          'WWPPBBKKGGCCOOEERR',
+          'PPBBKKGGCCOOEERRYY',
+          'BBKKGGCCOOEERRYYNN',
+          'KKGGCCOOEERRYYNNTT',
+          'GGCCOOEERRYYNNTTWW',
+          'CCOOEERRYYNNTTWWPP',
+          'OOEERRYYNNTTWWPPBB',
+          'EERRYYNNTTWWPPBBKK',
+          'RRYYNNTTWWPPBBKKGG',
+          'YYNNTTWWPPBBKKGGCC',
+          'NNTTWWPPBBKKGGCCOO',
+          'TTWWPPBBKKGGCCOOEE',
+          'WWPPBBKKGGCCOOEERR',
+          'PPBBKKGGCCOOEERRYY',
+          'BBKKGGCCOOEERRYYNN',
+          'KKGGCCOOEERRYYNNTT',
+          'GGCCOOEERRYYNNTTWW',
+          'CCOOEERRYYNNTTWWPP',
+        ],
+      },
+      {
+        no: 7,
+        name: '拼豆格',
+        blurb: '2×2 的拼豆块，颜色跳得像马赛克。',
+        map: [
+          'WWPPBBKKGGCCOOEERR',
+          'WWPPBBKKGGCCOOEERR',
+          'RRYYNNTTWWPPBBKKGG',
+          'RRYYNNTTWWPPBBKKGG',
+          'OOEERRYYNNTTWWPPBB',
+          'OOEERRYYNNTTWWPPBB',
+          'BBKKGGCCOOEERRYYNN',
+          'BBKKGGCCOOEERRYYNN',
+          'WWPPBBKKGGCCOOEERR',
+          'WWPPBBKKGGCCOOEERR',
+          'RRYYNNTTWWPPBBKKGG',
+          'RRYYNNTTWWPPBBKKGG',
+          'OOEERRYYNNTTWWPPBB',
+          'OOEERRYYNNTTWWPPBB',
+          'BBKKGGCCOOEERRYYNN',
+          'BBKKGGCCOOEERRYYNN',
+          'WWPPBBKKGGCCOOEERR',
+          'WWPPBBKKGGCCOOEERR',
+        ],
+      },
+    ];
+
+    const preview = (map) => `<div class="preview">${map
+      .map((row) => [...row].map((ch) => `<i style="background:${INK[ch]}"></i>`).join(''))
+      .join('')}</div>`;
+
+    document.getElementById('levels').innerHTML = LEVELS.map((lv) => `
+      <article class="level">
+        ${preview(lv.map)}
+        <div class="meta">
+          <b>${lv.no}. ${lv.name}</b>
+          <p class="sub">324 颗 · 12 色 · ${lv.blurb}</p>
+          <div class="row">
+            <a class="btn" href="mine/index.html?level=${lv.no}&skipintro=1">正常挖一局</a>
+            <a class="btn btn--go" href="mine/index.html?level=${lv.no}&skipintro=1&auto=third">清 1/3 → 集结</a>
+            <a class="btn" href="mine/index.html?level=${lv.no}&skipintro=1&auto=full">清空 → 集结</a>
+          </div>
+        </div>
+      </article>`).join('');
+  </script>
+</body>
+</html>

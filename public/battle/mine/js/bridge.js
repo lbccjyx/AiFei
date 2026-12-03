@@ -27,7 +27,11 @@
     { name: '温泉守备队', companies: [{ type: 'spear', count: 45 }, { type: 'sword', count: 25 }, { type: 'archer', count: 20 }, { type: 'cavalry', count: 10 }] },
     { name: '太空猫巡逻队', companies: [{ type: 'spear', count: 52 }, { type: 'sword', count: 29 }, { type: 'archer', count: 23 }, { type: 'cavalry', count: 11 }] },
     { name: '鲨鱼湾雇佣兵', companies: [{ type: 'spear', count: 59 }, { type: 'sword', count: 32 }, { type: 'archer', count: 26 }, { type: 'cavalry', count: 13 }] },
-    { name: '兔子花园卫队', companies: [{ type: 'spear', count: 65 }, { type: 'sword', count: 36 }, { type: 'archer', count: 29 }, { type: 'cavalry', count: 15 }] }
+    { name: '兔子花园卫队', companies: [{ type: 'spear', count: 65 }, { type: 'sword', count: 36 }, { type: 'archer', count: 29 }, { type: 'cavalry', count: 15 }] },
+    // Levels 5–7 are the small test walls (324 beads), so their garrisons stay small too.
+    { name: '彩虹靶场', companies: [{ type: 'spear', count: 19 }, { type: 'sword', count: 10 }, { type: 'archer', count: 8 }, { type: 'cavalry', count: 5 }] },
+    { name: '彩带哨所', companies: [{ type: 'spear', count: 21 }, { type: 'sword', count: 11 }, { type: 'archer', count: 9 }, { type: 'cavalry', count: 5 }] },
+    { name: '拼豆营地', companies: [{ type: 'spear', count: 23 }, { type: 'sword', count: 12 }, { type: 'archer', count: 10 }, { type: 'cavalry', count: 5 }] }
   ];
 
   function companiesFromRun() {
@@ -43,7 +47,7 @@
     let total = 0;
     for (const type of TYPE_ORDER) {
       const count = Math.round((men[type] ?? 0) * MEN_PER_BEAD);
-      if (count < 4) continue;
+      if (count < 2) continue;
       companies.push({ type, count, cols: COLS[type] });
       total += count;
     }
@@ -249,4 +253,41 @@
   window.gbToBattle = openMuster;
   window.gbMuster = openMuster;
   window.gbArmyKey = ARMY_KEY;
+
+  // Test hook: ?auto=third | full | <number of beads> skips the mining and jumps
+  // straight to the muster with that many beads counted as cleared.
+  (function autoFinish() {
+    const auto = new URLSearchParams(location.search).get('auto');
+    if (!auto || typeof state === 'undefined' || !Array.isArray(state.cars) || !state.cars.length) return;
+    const cars = state.cars;
+    if (auto === 'full') {
+      for (const car of cars) car.loaded = car.capacity;
+      openMuster('clear');
+      return;
+    }
+    if (auto === 'third') {
+      // A third of every colour, so the army keeps its historical colour mix.
+      for (const car of cars) car.loaded = Math.round(car.capacity / 3);
+      openMuster('stuck');
+      return;
+    }
+    let left = Number(auto);
+    if (!Number.isFinite(left) || left <= 0) return;
+    // An exact bead count: hand them out a bead at a time, round-robin over the cars.
+    for (const car of cars) car.loaded = 0;
+    let guard = 0;
+    while (left > 0 && guard++ < 100000) {
+      let any = false;
+      for (const car of cars) {
+        if (left <= 0) break;
+        if (car.loaded < car.capacity) {
+          car.loaded += 1;
+          left -= 1;
+          any = true;
+        }
+      }
+      if (!any) break;
+    }
+    openMuster(left > 0 ? 'clear' : 'stuck');
+  })();
 })();
