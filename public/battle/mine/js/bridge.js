@@ -1,8 +1,8 @@
 // Bead mine → battlefield bridge.
 //
 // When a run ends — walled in, or the whole wall cleared — the beads each colour broke
-// become that colour's company, the level's garrison takes the field, and the result
-// sheet waits until the battle is over.
+// become that colour's company. Before the page changes, a muster screen shows the army
+// being assembled; the player presses 出征 to take it to the field.
 'use strict';
 
 (function () {
@@ -18,10 +18,11 @@
     black: 'cavalry', yellow: 'cavalry', teal: 'cavalry'
   };
   const TYPE_ORDER = ['spear', 'sword', 'archer', 'cavalry'];
+  const TYPE_LABEL = { spear: '长矛兵', sword: '剑盾兵', archer: '弓箭手', cavalry: '骑兵' };
   const COLS = { spear: 9, sword: 8, archer: 10, cavalry: 5 };
 
   // One garrison per level, rising as the walls get harder. A good run clears about
-  // 60–70% of the wall, which is roughly 120–140 men, so these are real fights.
+  // 60–70% of the wall, which is roughly 100–140 men, so these are real fights.
   const GARRISON = [
     { name: '温泉守备队', companies: [{ type: 'spear', count: 45 }, { type: 'sword', count: 25 }, { type: 'archer', count: 20 }, { type: 'cavalry', count: 10 }] },
     { name: '太空猫巡逻队', companies: [{ type: 'spear', count: 52 }, { type: 'sword', count: 29 }, { type: 'archer', count: 23 }, { type: 'cavalry', count: 11 }] },
@@ -56,19 +57,21 @@
   }
 
   function colourTally() {
-    const byColor = [];
+    // One colour can be split across several cars, so add them up per colour.
+    const by = new Map();
     for (const car of state.cars) {
       if (!car.loaded) continue;
-      byColor.push({ name: car.color.name, hex: car.color.hex, count: car.loaded });
+      const cur = by.get(car.color.id) ?? { id: car.color.id, name: car.color.name, hex: car.color.hex, count: 0 };
+      cur.count += car.loaded;
+      by.set(car.color.id, cur);
     }
-    return byColor.sort((a, b) => b.count - a.count);
+    return [...by.values()].sort((a, b) => b.count - a.count);
   }
 
-  window.gbToBattle = function (reason) {
+  function buildPayload(reason) {
     const { companies, cleared } = companiesFromRun();
     const level = state.levelIndex;
-    const garrison = GARRISON[level] ?? GARRISON[GARRISON.length - 1];
-    const payload = {
+    return {
       reason,
       level,
       levelName: state.level.name,
@@ -76,18 +79,114 @@
       beadsTotal: state.total,
       score: state.score,
       companies,
-      garrison,
+      garrison: GARRISON[level] ?? GARRISON[GARRISON.length - 1],
       byColor: colourTally(),
       at: Date.now()
     };
+  }
+
+  function save(payload) {
     try {
       sessionStorage.setItem(ARMY_KEY, JSON.stringify(payload));
     } catch (err) {
       // Storage can be blocked or full; the battle can still be entered.
     }
+  }
+
+  function launch(reason) {
+    let payload;
+    try {
+      payload = buildPayload(reason);
+    } catch (err) {
+      payload = null;
+    }
+    if (payload) save(payload);
     const debug = new URLSearchParams(location.search).has('debug') ? '&debug' : '';
     location.href = `../index.html?army=1${debug}`;
-  };
+  }
 
+  // --- the muster screen ----------------------------------------------------------
+
+  const escapeHtml = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+  let mustered = false;
+
+  function chipMarkup(col) {
+    return `<span class="muster__chip"><i style="--c:${col.hex}"></i><b>${escapeHtml(col.name)}</b><span>${col.count}颗</span></span>`;
+  }
+
+  function sheetMarkup(payload) {
+    const byCompany = {};
+    for (const col of payload.byColor) {
+      const type = COLOR_TYPE[col.id] ?? 'spear';
+      (byCompany[type] ??= []).push(col);
+    }
+    const total = payload.companies.reduce((n, c) => n + c.count, 0);
+    const guard = payload.garrison.companies.reduce((n, c) => n + c.count, 0);
+    const clearedLabel = payload.reason === 'clear' ? '珠墙清空' : '珠墙被堵死';
+
+    const rows = payload.companies.map((c, i) => `
+      <li class="muster__co" style="animation-delay:${i * 60}ms">
+        <span class="muster__co-name">${TYPE_LABEL[c.type] ?? c.type}</span>
+        <span class="muster__co-men">${c.count}<small>人</small></span>
+        <span class="muster__chips">${(byCompany[c.type] ?? []).map(chipMarkup).join('')}</span>
+      </li>`).join('');
+
+    return `
+      <p class="muster__kicker">MUSTER · 集结部队</p>
+      <h2 class="muster__title">${clearedLabel}</h2>
+      <p class="muster__sub">第 ${payload.level + 1} 关 · ${escapeHtml(payload.levelName)} · 清掉 ${payload.beadsCleared}/${payload.beadsTotal} 颗彩珠</p>
+      <ul class="muster__companies">${rows}</ul>
+      <div class="muster__tally"><span>你带</span><b>${total} 人</b></div>
+      <p class="muster__enemy">守军 · ${escapeHtml(payload.garrison.name)} ${guard} 人</p>
+      <div class="muster__actions">
+        <button class="muster__go" type="button">出 征</button>
+        <button class="muster__redo" type="button">重挖本关</button>
+      </div>`;
+  }
+
+  function closeMuster() {
+    const node = document.querySelector('.muster');
+    if (node) node.remove();
+    mustered = false;
+  }
+
+  function restartLevel() {
+    closeMuster();
+    if (typeof initLevel === 'function' && typeof beginRun === 'function') {
+      initLevel(state.levelIndex);
+      beginRun();
+    } else {
+      location.reload();
+    }
+  }
+
+  function openMuster(reason) {
+    if (mustered) return;
+    mustered = true;
+    if (typeof pauseClock === 'function') pauseClock();
+
+    let payload;
+    try {
+      payload = buildPayload(reason);
+    } catch (err) {
+      launch(reason);
+      return;
+    }
+
+    const wrap = document.createElement('div');
+    wrap.className = 'muster';
+    wrap.setAttribute('role', 'dialog');
+    wrap.setAttribute('aria-modal', 'true');
+    wrap.innerHTML = `<div class="muster__sheet">${sheetMarkup(payload)}</div>`;
+    document.body.append(wrap);
+
+    wrap.querySelector('.muster__go').addEventListener('click', () => launch(reason));
+    wrap.querySelector('.muster__redo').addEventListener('click', restartLevel);
+    const go = wrap.querySelector('.muster__go');
+    if (go) window.setTimeout(() => go.focus({ preventScroll: true }), 60);
+  }
+
+  window.gbToBattle = openMuster;
+  window.gbMuster = openMuster;
   window.gbArmyKey = ARMY_KEY;
 })();
