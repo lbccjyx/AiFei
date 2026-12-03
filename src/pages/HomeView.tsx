@@ -49,16 +49,8 @@ const MODULES = [
     href: `${import.meta.env.BASE_URL}fighter/`,
   },
   {
-    id: 'bead-express',
-    no: '04',
-    title: '彩珠列车',
-    meta: '像素拼豆 · 手机可玩',
-    desc: '派发彩色车厢，让卡皮巴拉矿工把整面珠墙敲空。',
-    href: `${import.meta.env.BASE_URL}bead-express/`,
-  },
-  {
     id: 'battle',
-    no: '05',
+    no: '04',
     title: '中世纪战役',
     meta: '单方指挥 · 手机可玩',
     desc: '挖空珠墙，把珠子编成军队，再去和守军打一仗。',
@@ -66,7 +58,7 @@ const MODULES = [
   },
   {
     id: 'gallery',
-    no: '06',
+    no: '05',
     title: '照片',
     meta: `${photos.length} 张`,
     desc: '按下快门的那一秒，其他都变模糊了。',

@@ -193,8 +193,7 @@ function dispatchCar(car) {
   });
 
   renderQueue();
-  renderSlots();
-  updateBoardState(false);
+  renderSlot(slotIndex);
   updateAutoStatus();
   sound.placeCar();
   showToast(`「<strong>${car.color.name}</strong>」车厢入位`, 1500);
@@ -287,6 +286,17 @@ function renderSlots(animateAll = false) {
   });
 
   state.newCarIds.clear();
+}
+
+function renderSlot(index) {
+  const car = state.slots[index];
+  const current = dom.slots.children[index];
+  const next = car
+    ? createCarElement(car, state.newCarIds.has(car.id))
+    : createEmptySlot();
+  if (current) current.replaceWith(next);
+  else dom.slots.append(next);
+  if (car) state.newCarIds.delete(car.id);
 }
 
 function bumpCar(car) {
@@ -465,12 +475,22 @@ function buildWorkerRoute(car, cell) {
 
 function buildExitPoints(route) {
   const boardRect = dom.board.getBoundingClientRect();
-  const goLeft = route.stand.x < boardRect.left + boardRect.width / 2;
-  const sideX = goLeft ? boardRect.left - 14 : boardRect.right + 14;
-  return dedupePoints([
-    route.stand,
-    { x: sideX, y: route.stand.y }
-  ]);
+  const tail = { x: route.stand.x, y: boardRect.bottom + 26 };
+
+  if (!route.bottomTarget && route.standKey !== null) {
+    const path = pathFromBottom(route.standKey);
+    if (path) {
+      return dedupePoints(
+        path
+          .slice()
+          .reverse()
+          .map(key => cellCenter(state.cells[key]))
+          .concat(tail)
+      );
+    }
+  }
+
+  return dedupePoints([route.stand, tail]);
 }
 
 async function animateAlong(worker, points, duration) {
@@ -591,7 +611,8 @@ function departCar(car) {
     const slotIndex = state.slots.indexOf(car);
     if (slotIndex >= 0) state.slots[slotIndex] = null;
     car.slot = -1;
-    renderSlots();
+    state.carElements.delete(car.id);
+    if (slotIndex >= 0) renderSlot(slotIndex);
     updateAutoStatus();
     sound.depart();
     finishLevelIfReady();
