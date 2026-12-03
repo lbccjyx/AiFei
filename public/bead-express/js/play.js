@@ -193,8 +193,7 @@ function dispatchCar(car) {
   });
 
   renderQueue();
-  renderSlots();
-  updateBoardState(false);
+  renderSlot(slotIndex);
   updateAutoStatus();
   sound.placeCar();
   showToast(`「<strong>${car.color.name}</strong>」车厢入位`, 1500);
@@ -287,6 +286,17 @@ function renderSlots(animateAll = false) {
   });
 
   state.newCarIds.clear();
+}
+
+function renderSlot(index) {
+  const car = state.slots[index];
+  const current = dom.slots.children[index];
+  const next = car
+    ? createCarElement(car, state.newCarIds.has(car.id))
+    : createEmptySlot();
+  if (current) current.replaceWith(next);
+  else dom.slots.append(next);
+  if (car) state.newCarIds.delete(car.id);
 }
 
 function bumpCar(car) {
@@ -601,7 +611,8 @@ function departCar(car) {
     const slotIndex = state.slots.indexOf(car);
     if (slotIndex >= 0) state.slots[slotIndex] = null;
     car.slot = -1;
-    renderSlots();
+    state.carElements.delete(car.id);
+    if (slotIndex >= 0) renderSlot(slotIndex);
     updateAutoStatus();
     sound.depart();
     finishLevelIfReady();
