@@ -70,22 +70,8 @@ function releaseColorHint() {
   colorHintTimer = window.setTimeout(clearColorHint, 1100);
 }
 
-function bindQueuePreview(card, car) {
-  card.addEventListener('pointerdown', event => {
-    if (event.button && event.button !== 0) return;
-    highlightQueueColor(car);
-  });
-  card.addEventListener('pointerup', releaseColorHint);
-  card.addEventListener('pointercancel', clearColorHint);
-  card.addEventListener('pointerleave', event => {
-    if (event.buttons) clearColorHint();
-  });
+function bindQueuePreview(card) {
   card.addEventListener('contextmenu', event => event.preventDefault());
-  card.addEventListener('keydown', event => {
-    if (event.key === 'Enter' || event.key === ' ') highlightQueueColor(car);
-  });
-  card.addEventListener('keyup', releaseColorHint);
-  card.addEventListener('blur', clearColorHint);
 }
 
 function removeQueuedCar(car) {
@@ -141,7 +127,7 @@ function renderQueue() {
         card.setAttribute('aria-disabled', 'true');
       } else {
         card.addEventListener('click', () => dispatchCar(car));
-        bindQueuePreview(card, car);
+        bindQueuePreview(card);
       }
       if (state.queueNewIds.has(car.id)) card.classList.add('is-new');
       dom.queueList.append(card);
