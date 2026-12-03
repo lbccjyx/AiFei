@@ -139,6 +139,8 @@ function startBattle({ seed = randomSeed(), side = game.side, host = game.host, 
   game.side = side;
   game.host = host;
   game.campaign = campaign;
+  // No "restart this battle" in a campaign: the only way on is back through the mine.
+  el.next.hidden = !!campaign;
   const playerCompanies = campaign ? campaign.companies : hostCompanies(host);
   const enemyCompanies = campaign ? campaign.garrison.companies : hostCompanies(host);
   const blue = { hue: SIDE_HUE.blue, doctrine: 'Combined Arms', companies: playerCompanies };
@@ -588,12 +590,21 @@ function showResult() {
     el.bannerLine.innerHTML =
       `${c.reason === 'stuck' ? '珠墙被堵死' : '珠墙清空'} · 清掉 <b>${c.beadsCleared}</b>/${c.beadsTotal} 颗彩珠 · ` +
       `转化 <b>${mine}</b> 人 · 守军 <b>${guard}</b> 人`;
-    el.again.textContent = win ? (c.level < 3 ? '下一关' : '再打一关') : '重打这一战';
-    el.camp.textContent = '回矿场';
+    // A campaign battle never leaves you on the field: win to march on to the next
+    // level's wall, lose and you go back and dig this one out again.
+    if (win) {
+      el.again.textContent = c.level < 3 ? '下一关' : '再玩一次';
+      el.camp.textContent = '重挖本关';
+      el.camp.hidden = false;
+    } else {
+      el.again.textContent = '重挖本关';
+      el.camp.hidden = true;
+    }
   } else {
     el.bannerLine.hidden = true;
     el.again.textContent = '再战一场';
     el.camp.textContent = '返回营地';
+    el.camp.hidden = false;
   }
 
   el.banner.hidden = false;
@@ -602,7 +613,8 @@ function showResult() {
   setPaused(true);
 }
 
-// Campaign buttons: advance the level, retry the battle, or go back to the mine.
+// Leaving the battlefield always goes back to the mine, and the army that was fought
+// with is spent: the wall has to be dug out again.
 function leaveCampaign(url) {
   try {
     sessionStorage.removeItem('gb.army.v1');
@@ -610,14 +622,13 @@ function leaveCampaign(url) {
   location.href = url;
 }
 
+// Campaign buttons: both always leave the field. Win and the next level's wall is
+// waiting; lose and the same wall gets dug out again.
 function campaignContinue() {
   const c = game.campaign;
   const win = game.state.winner?.index === game.state.playerTeam;
-  if (!win) {
-    startBattle({ campaign: c });
-    return;
-  }
-  leaveCampaign(`mine/index.html?level=${Math.min(c.level + 2, 4)}&skipintro=1`);
+  const level = win ? Math.min(c.level + 2, 4) : c.level + 1; // the mine takes 1-based levels
+  leaveCampaign(`mine/index.html?level=${level}&skipintro=1`);
 }
 
 // --- controls ----------------------------------------------------------------------
@@ -641,7 +652,7 @@ el.sound.addEventListener('click', () => {
   el.sound.setAttribute('aria-pressed', String(!sound.enabled));
 });
 el.next.addEventListener('click', () => {
-  if (game.state) startBattle({ seed: randomSeed() });
+  if (game.state && !game.campaign) startBattle({ seed: randomSeed() });
 });
 el.again.addEventListener('click', () => {
   if (game.campaign) {
@@ -688,7 +699,7 @@ window.addEventListener('keydown', (e) => {
     case '2': selectCorps('archers'); break;
     case '3': selectCorps('cavalry'); break;
     case 'Escape': if (game.cmd) { game.cmd.cancel(); refreshCommand(); } break;
-    case 'n': case 'N': startBattle({ seed: randomSeed() }); break;
+    case 'n': case 'N': if (!game.campaign) startBattle({ seed: randomSeed() }); break;
     default: return;
   }
   e.preventDefault();
