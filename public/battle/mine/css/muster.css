@@ -231,6 +231,19 @@
   transition: transform 0.8s cubic-bezier(0.2, 0.7, 0.3, 1);
 }
 
+/* While the squad is forming up, the mine's lower panels step back — the parking row
+   almost disappears so the men look like they are standing on the sand. */
+body.muster-stage .slots {
+  opacity: 0.04;
+  transition: opacity 0.3s ease;
+}
+
+body.muster-stage .queue,
+body.muster-stage .auto-status {
+  opacity: 0.16;
+  transition: opacity 0.3s ease;
+}
+
 .muster-flag {
   position: absolute;
   left: 0;

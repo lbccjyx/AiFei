@@ -144,8 +144,11 @@
         return;
       }
       const reduced = reducedMotion();
+      // The run is over: quiet the parking row and the queue so the squad reads clearly.
+      document.body.classList.add('muster-stage');
       const cx = r.left + r.width / 2;
-      const cy = Math.max(r.top + 120, r.bottom - 40);
+      // Form up on the sand below the wall, never on the beads themselves.
+      const cy = Math.min(r.bottom + 48, window.innerHeight - 150);
       const groups = payload.companies.length ? payload.companies : [{ type: 'spear', count: 40 }];
       const n = Math.min(4, groups.length);
       const gap = Math.min(88, (r.width - 26) / n);
@@ -165,7 +168,7 @@
           el.innerHTML = `<div class="worker__sprite"><div class="worker__figure">${workerMarkup(col)}</div></div>`;
           el.style.left = '-17px';
           el.style.top = '-44px';
-          el.style.transform = `translate(${r.left + 8 + ((gi * r.width) / n)}, ${r.bottom + 30 + (k % 2) * 10}px)`;
+          el.style.transform = `translate(${r.left + 8 + ((gi * r.width) / n)}, ${r.bottom + 26 + (k % 2) * 10}px)`;
           layer.append(el);
           nodes.push(el);
 
@@ -184,7 +187,8 @@
         const flag = document.createElement('div');
         flag.className = 'muster-flag';
         flag.style.setProperty('--flag', tint);
-        flag.style.transform = `translate(${gx - 1}px, ${cy - 62}px)`;
+        flag.style.height = '44px';
+        flag.style.transform = `translate(${gx - 42}px, ${cy - 40}px)`;
         layer.append(flag);
         nodes.push(flag);
 
@@ -192,7 +196,7 @@
         label.className = 'muster-squad-label';
         label.textContent = TYPE_LABEL[co.type] ?? co.type;
         label.style.left = `${gx}px`;
-        label.style.top = `${cy + 40}px`;
+        label.style.top = `${cy + 8}px`;
         layer.append(label);
         nodes.push(label);
         window.setTimeout(() => {
@@ -205,7 +209,7 @@
       caption.className = 'muster-caption';
       caption.textContent = '集结部队';
       caption.style.left = `${cx}px`;
-      caption.style.top = `${cy - 96}px`;
+      caption.style.top = `${cy + 34}px`;
       layer.append(caption);
       nodes.push(caption);
       window.setTimeout(() => caption.classList.add('is-up'), reduced ? 0 : 260);
@@ -249,6 +253,7 @@
   }
 
   function closeMuster() {
+    document.body.classList.remove('muster-stage');
     const node = document.querySelector('.muster');
     if (node) node.remove();
     for (const el of document.querySelectorAll('.muster-worker, .muster-flag, .muster-squad-label, .muster-caption')) el.remove();
@@ -279,6 +284,7 @@
     }
 
     const show = () => {
+      document.body.classList.remove('muster-stage');
       const wrap = document.createElement('div');
       wrap.className = 'muster';
       wrap.setAttribute('role', 'dialog');
